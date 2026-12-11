@@ -3,7 +3,10 @@ import { requestWidgetUpdate } from "react-native-android-widget";
 import { ZeusEvent } from "../types";
 import { getCourseColor, getCourseTypeLabel, getEventTitle, getRoomName, getTeacherName, startOfDay } from "../utils/calendar";
 import { courseWidgets, renderCourseWidget, type CourseWidgetName } from "../widgets/renderCourseWidget";
+import { buildCampusIndex, computeCampusChanges, getEventCampus } from "../utils/campus";
+import type { LocationNode, Room } from "../types";
 import { isAuthReconnectRequiredError } from "./api";
+import { getCampusBefore, recordCampusDays } from "./campusHistory";
 import { getCachedAurigaGrades, getCachedAurigaSyllabus } from "./aurigaCache";
 import { publicConfig } from "./config";
 import { readEventsCache, reconcileEventsWithCache, writeEventsCache } from "./eventsCache";
@@ -33,6 +36,12 @@ export type WidgetCourse = {
 	startMillis: number;
 	endMillis: number;
 	color: string;
+	/** Campus du cours, quand la salle est connue. */
+	campus?: string;
+	/** Ce cours ouvre un changement de campus (rien tant qu'on reste sur le même campus). */
+	campusChange?: boolean;
+	/** Campus du cours précédent, pour l'accessibilité. */
+	campusPrevious?: string | null;
 };
 
 /** Display-only grade snapshot supplied by the app once Auriga data is available. */
@@ -66,8 +75,8 @@ type SyncCourseWidgetsOptions = {
 
 export async function syncCourseWidgets(events: ZeusEvent[], options: SyncCourseWidgetsOptions = {}) {
 	if (Platform.OS !== "android") return;
-	const courses = normalizeWidgetCourses(events);
 	try {
+		const courses = await buildWidgetCourses(events);
 		const [session, groups, storedPayload] = await Promise.all([getSession(), getJSON<(string | number)[]>("selectedGroups", []), getStoredCourseWidgetPayload()]);
 		const gradeSummary = options.gradeSummary === undefined ? storedPayload?.gradeSummary : options.gradeSummary || undefined;
 		const payload: CourseWidgetPayload = {
@@ -215,7 +224,7 @@ export async function refreshCourseWidgetsFromStoredConfig() {
 		const nextPayload: CourseWidgetPayload = {
 			...stored,
 			generatedAt: Date.now(),
-			courses: normalizeWidgetCourses(visibleEvents),
+			courses: await buildWidgetCourses(visibleEvents),
 			apiBase,
 			zeusToken: session.zeusToken,
 		};
@@ -224,6 +233,37 @@ export async function refreshCourseWidgetsFromStoredConfig() {
 	} catch (error) {
 		if (isAuthReconnectRequiredError(error)) return stored;
 		return stored;
+	}
+}
+
+const localDay = (date: Date) => `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+const isActiveEvent = (event: ZeusEvent) => !isEventCancelled(event) && !isEventIgnored(event);
+
+/** Cours des widgets, avec le campus et les changements de campus (calculés hors de l'app, sans réseau). */
+export async function buildWidgetCourses(events: ZeusEvent[]): Promise<WidgetCourse[]> {
+	const courses = normalizeWidgetCourses(events);
+	try {
+		const [locations, rooms] = await Promise.all([getJSON<LocationNode[]>("filterOptions.locations", []), getJSON<Room[]>("filterOptions.rooms", [])]);
+		const index = buildCampusIndex(locations, rooms);
+		if (!index.size) return courses;
+		const starts = events.map((event) => new Date(event.startDate).getTime()).filter(Number.isFinite);
+		// Campus avant le premier cours : historique tenu par l'accueil et l'agenda.
+		const previousCampus = starts.length ? await getCampusBefore(new Date(Math.min(...starts))) : undefined;
+		const changes = computeCampusChanges(events, index, { previousCampus, isActive: isActiveEvent, dayKey: localDay });
+		void recordCampusDays(events, index).catch(() => {});
+		const byStart = new Map(events.filter(isActiveEvent).map((event) => [`${event.idReservation || event.id}|${event.startDate}`, event]));
+		return courses.map((course) => {
+			const event = byStart.get(`${course.id}|${course.startDate}`);
+			const campus = event ? getEventCampus(event, index) : null;
+			const change = changes.get(localDay(new Date(course.startDate)))?.find((item) => item.at === course.startDate);
+			return {
+				...course,
+				...(campus ? { campus } : {}),
+				...(change ? { campusChange: true, campusPrevious: change.previous } : {}),
+			};
+		});
+	} catch {
+		return courses;
 	}
 }
 

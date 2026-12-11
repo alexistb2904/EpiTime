@@ -20,6 +20,10 @@ export const morningChanges = (changes: CampusChange[] = []) => changes.filter((
 /** Changement en cours de journée qui commence avec ce cours (affiché sur le cours). */
 export const changeAtEvent = (changes: CampusChange[] = [], startDate: string) => changes.find((change) => !change.firstOfDay && change.at === startDate);
 
+/** Changement de campus qui commence avec ce cours, qu'il tombe le matin ou en cours de journée. */
+export const findEventCampusChange = (changes: Map<string, CampusChange[]> | undefined, dayKey: (date: Date) => string, startDate: string) =>
+	changes?.get(dayKey(new Date(startDate)))?.find((change) => change.at === startDate);
+
 /** Phrase complète pour les lecteurs d'écran. */
 export const describeCampusChanges = (changes: CampusChange[] = []) =>
 	changes
@@ -74,7 +78,24 @@ export function CampusDayNotice({ changes }: { changes: CampusChange[] }) {
 	);
 }
 
+/** Bandeau plein dans la carte « prochain cours » de l'accueil : la première chose à lire. */
+export function CampusBanner({ change }: { change: CampusChange }) {
+	const colors = useCampusColors();
+	return (
+		<View style={[st.banner, { backgroundColor: colors.fill }]} accessible accessibilityLabel={`Changement de ${describeCampusChanges([change])}`}>
+			<MapPin color={colors.ink} size={18} weight="bold" />
+			<Text style={[st.bannerText, { color: colors.ink }]} numberOfLines={2}>
+				<Text style={st.bannerStrong}>Campus {change.campus}</Text>
+				{change.previous ? ` · tu étais à ${change.previous}` : ""}
+			</Text>
+		</View>
+	);
+}
+
 const st = StyleSheet.create({
+	banner: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 14 },
+	bannerText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: "600" },
+	bannerStrong: { fontSize: 15, fontWeight: "900" },
 	pill: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 4, minHeight: 24, paddingLeft: 7, paddingRight: 9, borderRadius: 12 },
 	pillText: { flexShrink: 1, fontSize: 12, fontWeight: "800" },
 	compact: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 6 },

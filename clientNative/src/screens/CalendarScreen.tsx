@@ -374,7 +374,7 @@ export default function CalendarScreen() {
 	}, [routeParams?.eventId, routeParams?.eventReservationId, routeParams?.eventStartDate, sortedEvents]);
 
 	const scheduleQuery = useMemo(() => buildScheduleFilterQuery(selectedFilters, context), [context, selectedFilters]);
-	const campusChanges = useCampusChanges({ events: sortedEvents, weekStart: days[0], query: scheduleQuery, rooms, dayKey });
+	const campusChanges = useCampusChanges({ events: sortedEvents, rangeStart: days[0], query: scheduleQuery, rooms, dayKey });
 
 	const visibleEvents = useMemo(
 		() => (viewMode === "list" ? sortedEvents : sortedEvents.filter((event) => eventOverlapsDay(event, focusedDay))),

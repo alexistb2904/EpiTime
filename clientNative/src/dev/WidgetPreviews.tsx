@@ -29,9 +29,10 @@ const payload: CourseWidgetPayload = {
 	courses: [
 		course("Mathématiques discrètes", "TD", "S-201", "#7A5AC8", at(8, 30), at(10)),
 		course("Algorithmique", "Cours", "Amphi 4", "#2F7DD1", at(11), at(12, 30)),
-		course("Programmation C", "TP", "SM-14", "#D9822B", at(14), at(16)),
+		// Changement de campus en cours de journée, puis retour le lendemain.
+		{ ...course("Programmation C", "TP", "VA-101", "#D9822B", at(14), at(16)), campus: "Villejuif", campusChange: true, campusPrevious: "Kremlin-Bicêtre" },
 		course("Anglais", "TD", "B-102", "#2E9E6B", at(16, 15), at(17, 30)),
-		course("Physique", "Cours", "Amphi 2", "#C8475A", at(9, 0, 1), at(10, 30, 1)),
+		{ ...course("Physique", "Cours", "Amphi 2", "#C8475A", at(9, 0, 1), at(10, 30, 1)), campus: "Kremlin-Bicêtre", campusChange: true, campusPrevious: "Villejuif" },
 		course("Systèmes d'exploitation", "TP", "SM-08", "#2F7DD1", at(10, 45, 1), at(12, 45, 1)),
 	],
 	gradeSummary: {

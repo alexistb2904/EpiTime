@@ -16,7 +16,12 @@ export type CourseWidgetTheme = {
 	text: Hex;
 	textMuted: Hex;
 	transparent: Hex;
+	/** Pastille « changement de campus » : couleur fixe, texte foncé (contraste ≥ 7:1). */
+	campus: Hex;
+	onCampus: Hex;
 };
+
+const CAMPUS = { dark: "#6fe0d2", light: "#3cc4b2", ink: "#0b2a26" } as const;
 
 const dynamicSchemes = NativeModules.EpiTimeDynamicColors?.getConstants?.() as Partial<Record<ResolvedThemeMode, DynamicScheme>> | undefined;
 
@@ -34,6 +39,8 @@ function build(mode: ResolvedThemeMode, scheme?: DynamicScheme): CourseWidgetThe
 			text: hex(scheme.onBackground),
 			textMuted: hex(scheme.onSurfaceVariant),
 			transparent: "#00000000",
+			campus: dark ? CAMPUS.dark : CAMPUS.light,
+			onCampus: CAMPUS.ink,
 		};
 	}
 	const palette = palettes[mode];
@@ -49,6 +56,8 @@ function build(mode: ResolvedThemeMode, scheme?: DynamicScheme): CourseWidgetThe
 		text: hex(palette.text),
 		textMuted: hex(palette.muted),
 		transparent: "#00000000",
+		campus: dark ? CAMPUS.dark : CAMPUS.light,
+		onCampus: CAMPUS.ink,
 	};
 }
 
