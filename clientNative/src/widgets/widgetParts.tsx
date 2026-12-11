@@ -3,6 +3,7 @@ import { FlexWidget, ListWidget, SvgWidget, TextWidget } from "react-native-andr
 import type { CourseWidgetPayload, WidgetCourse } from "../services/widgets";
 import { courseUri, dayLabel, formatTime, safeColor } from "./courseWidgetFormat";
 import type { CourseWidgetTheme } from "./courseWidgetTheme";
+import { campusShortLabel } from "../utils/campus";
 
 export type CourseWidgetProps = {
 	payload: CourseWidgetPayload;
@@ -46,6 +47,24 @@ export function PlaceIcon({ color, size = 16 }: { color: string; size?: number }
 	);
 }
 
+/** Pastille pleine « changement de campus ». `short` : abréviation (« VJ ») pour les rangées étroites. */
+export function CampusChip({ theme, campus, short = false, suffix = "" }: { theme: CourseWidgetTheme; campus: string; short?: boolean; suffix?: string }) {
+	return (
+		<FlexWidget
+			style={{ height: short ? 16 : 22, paddingLeft: short ? 5 : 6, paddingRight: short ? 5 : 8, borderRadius: short ? 6 : 11, backgroundColor: theme.campus, flexDirection: "row", alignItems: "center" }}>
+			{short ? null : <PlaceIcon color={theme.onCampus} size={13} />}
+			<TextWidget
+				text={`${short ? campusShortLabel(campus) : campus}${suffix}`}
+				maxLines={1}
+				truncate="END"
+				style={{ color: theme.onCampus, fontSize: short ? 10 : 12, fontWeight: "700", marginLeft: short ? 0 : 3 }}
+			/>
+		</FlexWidget>
+	);
+}
+
+export const campusLabel = (course: WidgetCourse) => (course.campusChange && course.campus ? `, changement de campus : ${course.campus}` : "");
+
 export function EmptyNote({ theme, title, hint }: { theme: CourseWidgetTheme; title: string; hint?: string }) {
 	return (
 		<FlexWidget style={{ flex: 1, width: "match_parent", justifyContent: "center", paddingHorizontal: 4 }}>
@@ -87,7 +106,7 @@ function CourseRow({ course, next, theme }: { course: WidgetCourse; next: boolea
 		<FlexWidget
 			clickAction="OPEN_URI"
 			clickActionData={{ uri: courseUri(course) }}
-			accessibilityLabel={`${course.title}, ${formatTime(course.startMillis)}, ${course.room}`}
+			accessibilityLabel={`${course.title}, ${formatTime(course.startMillis)}, ${course.room}${campusLabel(course)}`}
 			style={{
 				width: "match_parent",
 				height: 52,
@@ -107,7 +126,14 @@ function CourseRow({ course, next, theme }: { course: WidgetCourse; next: boolea
 			</FlexWidget>
 			<FlexWidget style={{ flex: 1 }}>
 				<TextWidget text={course.title} maxLines={1} truncate="END" style={{ color: text, fontSize: 14, fontWeight: "700" }} />
-				<TextWidget text={meta} maxLines={1} truncate="END" style={{ color: muted, fontSize: 12 }} />
+				{course.campusChange && course.campus ? (
+					<FlexWidget style={{ flexDirection: "row", alignItems: "center" }}>
+						<CampusChip theme={theme} campus={course.campus} short />
+						<TextWidget text={meta} maxLines={1} truncate="END" style={{ color: muted, fontSize: 12, marginLeft: 5 }} />
+					</FlexWidget>
+				) : (
+					<TextWidget text={meta} maxLines={1} truncate="END" style={{ color: muted, fontSize: 12 }} />
+				)}
 			</FlexWidget>
 		</FlexWidget>
 	);

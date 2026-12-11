@@ -20,6 +20,9 @@ import { syncCourseWidgets } from "../services/widgets";
 import { Group, ZeusEvent } from "../types";
 import { eventOverlapsDay, getRoomName, startOfDay } from "../utils/calendar";
 import { HomeContent } from "../components/home/HomeComponents";
+import { dayKey } from "../components/calendar/calendarModel";
+import { findEventCampusChange } from "../components/calendar/CampusChange";
+import { useCampusChanges } from "../hooks/useCampusChanges";
 import { formatAverage, formatDurationHumanLong, formatInputDate, formatTime, day, minute, parseLocalDateTime, usefulLinks } from "../components/home/homeHelpers";
 
 type HomeTab = "today" | "next";
@@ -258,6 +261,12 @@ export default function HomeScreen() {
 		return () => clearTimeout(timer);
 	}, [activeScheduleEvents, nowMs]);
 	const todayEvents = useMemo(() => sorted.filter((event) => eventOverlapsDay(event, now)), [now, sorted]);
+	// Accueil = première chose lue : on y signale aussi les changements de campus.
+	const todayStart = startOfDay(now).getTime();
+	const campusRangeStart = useMemo(() => new Date(todayStart), [todayStart]);
+	const campusQuery = useMemo(() => ({ groups: selectedGroups }), [selectedGroups]);
+	const campusChanges = useCampusChanges({ events: sorted, rangeStart: campusRangeStart, query: campusQuery, dayKey });
+	const campusChangeFor = useCallback((event?: ZeusEvent | null) => (event ? findEventCampusChange(campusChanges, dayKey, event.startDate) : undefined), [campusChanges]);
 	const upcomingEvents = useMemo(() => sorted.filter((event) => new Date(event.endDate).getTime() > nowMs).slice(0, 8), [nowMs, sorted]);
 	const currentEvent = activeScheduleEvents.find((event) => new Date(event.startDate).getTime() <= nowMs && new Date(event.endDate).getTime() > nowMs);
 	const nextEvent = currentEvent || activeScheduleEvents.find((event) => new Date(event.startDate).getTime() > nowMs);
@@ -334,6 +343,7 @@ export default function HomeScreen() {
 	return (
 		<HomeContent
 			aurigaAverage={aurigaAverage}
+			campusChangeFor={campusChangeFor}
 			dayRange={dayRange}
 			emptyText={emptyText}
 			emptyTitle={emptyTitle}

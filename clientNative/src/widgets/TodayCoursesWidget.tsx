@@ -5,7 +5,7 @@ import { FlexWidget, TextWidget } from "react-native-android-widget";
 import type { WidgetCourse } from "../services/widgets";
 import { courseUri, dayLabel, dayPlan, formatTime, relativeStart } from "./courseWidgetFormat";
 import type { CourseWidgetTheme } from "./courseWidgetTheme";
-import { CourseList, WidgetShell, type CourseWidgetProps } from "./widgetParts";
+import { CampusChip, CourseList, WidgetShell, type CourseWidgetProps } from "./widgetParts";
 
 
 export function TodayCoursesWidget({ payload, theme, width, height }: CourseWidgetProps) {
@@ -32,12 +32,33 @@ export function TodayCoursesWidget({ payload, theme, width, height }: CourseWidg
 	const line = today ? "Fin des cours" : `Reprise ${dayLabel(next.startMillis, now).toLowerCase()}`;
 	const caption = today ? `${relativeStart(next, now)} · ${next.title}` : next.title;
 	const remaining = courses.filter((course) => course.endMillis > now);
+	// Changement de campus dans la journée affichée (le dernier s'il y en a plusieurs).
+	const campusCourse = [...courses].reverse().find((course) => course.campusChange && course.campus);
+	const campus = campusCourse ? (
+		<CampusChip
+			theme={theme}
+			campus={campusCourse.campus!}
+			// Colonne de résumé étroite (petit, carré, large) : abréviation, l'heure reste lisible.
+			short={!tall || width < 220}
+			suffix={campusCourse.startMillis > courses[0].startMillis ? ` dès ${formatTime(campusCourse.startMillis)}` : ""}
+		/>
+	) : undefined;
+	const campusText = campusCourse ? ` Changement de campus : ${campusCourse.campus}.` : "";
 	const summary = (
-		<Summary theme={theme} time={time} line={line} caption={caption} timeSize={timeSize} captionLines={captionLines} strip={<DayStrip courses={courses} now={now} theme={theme} />} />
+		<Summary
+			theme={theme}
+			time={time}
+			line={line}
+			caption={caption}
+			timeSize={timeSize}
+			captionLines={campus && captionLines > 1 ? 1 : captionLines}
+			campus={campus}
+			strip={<DayStrip courses={courses} now={now} theme={theme} />}
+		/>
 	);
 
 	return (
-		<WidgetShell theme={theme} uri={courseUri(next)} label={`${line} ${time}. ${caption}`} padding={padding}>
+		<WidgetShell theme={theme} uri={courseUri(next)} label={`${line} ${time}.${campusText} ${caption}`} padding={padding}>
 			{tall ? (
 				<FlexWidget style={{ flex: 1, width: "match_parent" }}>
 					<FlexWidget style={{ width: "match_parent", height: 112, padding: 2 }}>{summary}</FlexWidget>
@@ -66,14 +87,16 @@ type SummaryProps = {
 	caption: string;
 	timeSize: number;
 	captionLines: number;
+	campus?: React.ReactElement;
 	strip?: React.ReactElement;
 };
 
-function Summary({ theme, time, line, caption, timeSize, captionLines, strip }: SummaryProps) {
+function Summary({ theme, time, line, caption, timeSize, captionLines, campus, strip }: SummaryProps) {
 	return (
 		<FlexWidget style={{ flex: 1, width: "match_parent" }}>
 			<TextWidget text={time} maxLines={1} style={{ color: theme.text, fontSize: timeSize, fontWeight: "700", letterSpacing: -0.02 }} />
 			<TextWidget text={line} maxLines={1} truncate="END" style={{ color: theme.textMuted, fontSize: 13, fontWeight: "500" }} />
+			{campus ? <FlexWidget style={{ flexDirection: "row", marginTop: 4 }}>{campus}</FlexWidget> : null}
 			<FlexWidget style={{ flex: 1 }} />
 			{captionLines ? <TextWidget text={caption} maxLines={captionLines} truncate="END" style={{ color: theme.primary, fontSize: 13, fontWeight: "700" }} /> : null}
 			{strip ? <FlexWidget style={{ width: "match_parent", marginTop: timeSize < 30 ? 6 : 8 }}>{strip}</FlexWidget> : null}

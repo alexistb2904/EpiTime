@@ -2,9 +2,9 @@
 
 import { FlexWidget, TextWidget } from "react-native-android-widget";
 import { courseUri, formatTime, relativeStart, upcomingCourses } from "./courseWidgetFormat";
-import { CourseDot, EmptyNote, PlaceIcon, WidgetShell, type CourseWidgetProps } from "./widgetParts";
+import { CampusChip, campusLabel, CourseDot, EmptyNote, PlaceIcon, WidgetShell, type CourseWidgetProps } from "./widgetParts";
 
-export function NextCourseWidget({ payload, theme, height }: CourseWidgetProps) {
+export function NextCourseWidget({ payload, theme, width, height }: CourseWidgetProps) {
 	const course = upcomingCourses(payload, 1)[0];
 	const roomy = height >= 140;
 
@@ -18,11 +18,17 @@ export function NextCourseWidget({ payload, theme, height }: CourseWidgetProps) 
 
 	const detail = [course.type, course.teacher].filter(Boolean).join(" · ");
 	return (
-		<WidgetShell theme={theme} uri={courseUri(course)} label={`Prochain cours ${course.title}, ${relativeStart(course)}, salle ${course.room}`} padding={14}>
-			<FlexWidget style={{ flexDirection: "row" }}>
+		<WidgetShell theme={theme} uri={courseUri(course)} label={`Prochain cours ${course.title}, ${relativeStart(course)}, salle ${course.room}${campusLabel(course)}`} padding={14}>
+			<FlexWidget style={{ flexDirection: "row", alignItems: "center" }}>
 				<FlexWidget style={{ height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: theme.container, justifyContent: "center" }}>
 					<TextWidget text={relativeStart(course)} maxLines={1} style={{ color: theme.onContainer, fontSize: 12, fontWeight: "700" }} />
 				</FlexWidget>
+				{/* Changement de campus : à côté du « quand », c'est la première chose lue. */}
+				{course.campusChange && course.campus ? (
+					<FlexWidget style={{ flex: 1, flexDirection: "row", marginLeft: 6 }}>
+						<CampusChip theme={theme} campus={course.campus} short={width < 200} />
+					</FlexWidget>
+				) : null}
 			</FlexWidget>
 
 			<FlexWidget style={{ flex: 1, width: "match_parent", justifyContent: "center" }}>

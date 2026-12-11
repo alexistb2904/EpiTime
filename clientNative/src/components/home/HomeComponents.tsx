@@ -6,6 +6,8 @@ import { ArrowUpRight, CalendarCheck, CalendarDots, CaretRight, GraduationCap, M
 import DatePickerModal from "../DatePickerModal";
 import SessionExpiredBanner from "../SessionExpiredBanner";
 import { DayTimeline, EventCard, formatEventChangeNotice } from "../calendar/CalendarEvents";
+import { CampusBanner, CampusPill } from "../calendar/CampusChange";
+import type { CampusChange } from "../../utils/campus";
 import { s as cs } from "../calendar/calendarStyles";
 import { useTheme } from "../../context/ThemeContext";
 import { EventChange } from "../../services/eventsCache";
@@ -31,6 +33,7 @@ type HomeTab = "today" | "next";
 
 type HomeContentProps = {
 	aurigaAverage: string;
+	campusChangeFor: (event?: ZeusEvent | null) => CampusChange | undefined;
 	dayRange: string;
 	emptyText: string;
 	emptyTitle: string;
@@ -83,7 +86,15 @@ export function HomeContent(p: HomeContentProps) {
 		? p.selectedLabels.slice(0, 3).join(", ") + (p.selectedLabels.length > 3 ? ` +${p.selectedLabels.length - 3}` : "")
 		: "Choisis tes groupes";
 	const renderEvent = (event: ZeusEvent, railFirst: boolean, railLast: boolean) => (
-		<EventCard key={eventKey(event)} event={event} railFirst={railFirst} railLast={railLast} now={nowMs} onPress={() => p.openEventInCalendar(event)} />
+		<EventCard
+			key={eventKey(event)}
+			event={event}
+			railFirst={railFirst}
+			railLast={railLast}
+			now={nowMs}
+			campusChange={p.campusChangeFor(event)}
+			onPress={() => p.openEventInCalendar(event)}
+		/>
 	);
 	// "À venir": the next courses grouped by day, each day threaded on its own rail like the agenda.
 	const upcomingDays = p.upcomingEvents.reduce<{ day: Date; events: ZeusEvent[] }[]>((days, event) => {
@@ -170,7 +181,9 @@ export function HomeContent(p: HomeContentProps) {
 				{p.nextEvent ? (
 					<NextCourseCard
 						event={p.nextEvent}
+						campusChange={p.campusChangeFor(p.nextEvent)}
 						following={p.followingEvent}
+						followingCampusChange={p.campusChangeFor(p.followingEvent)}
 						isLive={p.isLive}
 						kicker={p.nextKicker}
 						rooms={p.nextRooms}
@@ -286,7 +299,9 @@ export function HomeContent(p: HomeContentProps) {
 // Painted on the course's own colour, like its card in the agenda.
 function NextCourseCard({
 	event,
+	campusChange,
 	following,
+	followingCampusChange,
 	isLive,
 	kicker,
 	rooms,
@@ -296,7 +311,9 @@ function NextCourseCard({
 	onPressFollowing,
 }: {
 	event: ZeusEvent;
+	campusChange?: CampusChange;
 	following: ZeusEvent | null;
+	followingCampusChange?: CampusChange;
 	isLive: boolean;
 	kicker: string;
 	rooms?: string;
@@ -328,7 +345,7 @@ function NextCourseCard({
 				onPress={onPress}
 				style={({ pressed }) => [s.heroMain, pressed && s.pressed]}
 				accessibilityRole="button"
-				accessibilityLabel={`${pillText}. ${title}, de ${formatTime(start)} à ${formatTime(end)}${rooms ? `, salle ${rooms}` : ""}. Ouvrir dans l'agenda`}>
+				accessibilityLabel={`${pillText}. ${title}, de ${formatTime(start)} à ${formatTime(end)}${rooms ? `, salle ${rooms}` : ""}${campusChange ? `, campus ${campusChange.campus}, changement de campus` : ""}. Ouvrir dans l'agenda`}>
 				<View style={s.heroTop}>
 					<View style={[s.pill, { backgroundColor: hexToRgba(color, dark ? 0.24 : 0.16) }]}>
 						<Text style={[s.pillText, { color: accent }]} numberOfLines={1}>
@@ -339,6 +356,8 @@ function NextCourseCard({
 						{getCourseTypeLabel(event)}
 					</Text>
 				</View>
+
+				{campusChange ? <CampusBanner change={campusChange} /> : null}
 
 				<View style={s.heroFacts}>
 					<View style={s.heroFact}>
@@ -385,7 +404,7 @@ function NextCourseCard({
 					onPress={onPressFollowing}
 					style={({ pressed }) => [s.following, { borderTopColor: hexToRgba(color, 0.3) }, pressed && s.pressed]}
 					accessibilityRole="button"
-					accessibilityLabel={`Ensuite : ${getEventTitle(following)}, ${formatStartLabel(new Date(following.startDate), now)}`}>
+					accessibilityLabel={`Ensuite : ${getEventTitle(following)}, ${formatStartLabel(new Date(following.startDate), now)}${followingCampusChange ? `, changement de campus : ${followingCampusChange.campus}` : ""}`}>
 					<Text style={[s.followingLabel, { color: accent }]}>Ensuite</Text>
 					<Text style={[s.followingTime, { color: theme.text }]}>
 						{sameDay(new Date(following.startDate), now) ? formatTime(new Date(following.startDate)) : formatStartLabel(new Date(following.startDate), now)}
@@ -395,6 +414,7 @@ function NextCourseCard({
 						{getEventTitle(following)}
 						{followingRooms ? <Text style={{ color: theme.muted }}> · {followingRooms}</Text> : null}
 					</Text>
+					{followingCampusChange ? <CampusPill changes={[followingCampusChange]} compact /> : null}
 					<CaretRight color={theme.muted} size={18} />
 				</Pressable>
 			) : null}
