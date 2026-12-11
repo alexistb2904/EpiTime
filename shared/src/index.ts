@@ -7,3 +7,4 @@ export * from "./notes/sync.ts";
 export * from "./notes/zip.ts";
 export * from "./reminders.ts";
 export * from "./schedule.ts";
+export * from "./campus.ts";

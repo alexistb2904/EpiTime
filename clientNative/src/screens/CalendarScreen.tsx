@@ -37,6 +37,7 @@ import { eventOverlapsDay, getWeekRange, startOfDay } from "../utils/calendar";
 import { buildGroupTree, filterGroupTree } from "../utils/groups";
 import { buildScheduleFilterQuery, ScheduleFilters, sortByLabel } from "../utils/scheduleFilters";
 import { CalendarContent } from "../components/calendar/CalendarContent";
+import { useCampusChanges } from "../hooks/useCampusChanges";
 import { CalendarRouteParams, ScheduleContext, ViewMode, dayKey, getTargetEventKey, minute } from "../components/calendar/calendarModel";
 import { trackEvent } from "../services/analytics";
 
@@ -372,6 +373,9 @@ export default function CalendarScreen() {
 		if (exists) setHighlightedEventKey(targetKey);
 	}, [routeParams?.eventId, routeParams?.eventReservationId, routeParams?.eventStartDate, sortedEvents]);
 
+	const scheduleQuery = useMemo(() => buildScheduleFilterQuery(selectedFilters, context), [context, selectedFilters]);
+	const campusChanges = useCampusChanges({ events: sortedEvents, weekStart: days[0], query: scheduleQuery, rooms, dayKey });
+
 	const visibleEvents = useMemo(
 		() => (viewMode === "list" ? sortedEvents : sortedEvents.filter((event) => eventOverlapsDay(event, focusedDay))),
 		[focusedDay, sortedEvents, viewMode]
@@ -640,6 +644,7 @@ export default function CalendarScreen() {
 			error={error}
 			eventChanges={eventChanges}
 			eventsByDay={eventsByDay}
+			campusChanges={campusChanges}
 			groups={groups}
 			filteredGroups={filteredGroups}
 			focusedDay={focusedDay}

@@ -12,6 +12,8 @@ import { getLocalEventKey, isEventCancelled, isEventIgnored } from "../../servic
 import { ZeusEvent } from "../../types";
 import { getCourseColor, startOfDay } from "../../utils/calendar";
 import { ChangeHistoryModal, DayTimeline, EventCard, formatEventChangeNotice } from "./CalendarEvents";
+import { CampusDayNotice, CampusPill, changeAtEvent, describeCampusChanges, morningChanges } from "./CampusChange";
+import type { CampusChange } from "../../utils/campus";
 import { FiltersModal, RoomFinderModal } from "./CalendarSelectionModals";
 import { s } from "./calendarStyles";
 
@@ -28,6 +30,7 @@ const countLabel = (events: ZeusEvent[]) => {
 export function CalendarContent({
 	applyContext,
 	applyDate,
+	campusChanges,
 	changeHistory,
 	clearChanges,
 	context,
@@ -92,6 +95,7 @@ export function CalendarContent({
 	const isDayView = viewMode !== "list";
 	const onAccent = theme.onAccent;
 	const eventsOf = (day: Date): ZeusEvent[] => eventsByDay.get(dayKey(day)) || [];
+	const campusOf = (day: Date): CampusChange[] => campusChanges?.get(dayKey(day)) || [];
 	// Weekends only take room in the strip when they hold a course (or are the selected day).
 	const shownDays: Date[] = days.filter((day: Date, index: number) => index < 5 || eventsOf(day).length > 0 || sameDay(day, focusedDay));
 	const weekHasToday = days.some((day: Date) => sameDay(day, today));
@@ -110,6 +114,7 @@ export function CalendarContent({
 			railFirst={railFirst}
 			railLast={railLast}
 			highlighted={highlightedEventKey === getLocalEventKey(event)}
+			campusChange={changeAtEvent(campusOf(new Date(event.startDate)), event.startDate)}
 			noteSummary={noteSummaries[getLocalEventKey(event)]}
 			now={now}
 			selectedGroups={selectedGroups}
@@ -236,6 +241,7 @@ export function CalendarContent({
 					<View style={s.strip}>
 						{shownDays.map((day) => {
 							const dayEvents = eventsOf(day);
+							const dayCampus = campusOf(day);
 							const selected = isDayView && sameDay(day, focusedDay);
 							const isToday = sameDay(day, today);
 							const textColor = selected || isToday ? theme.accent : theme.text;
@@ -250,7 +256,12 @@ export function CalendarContent({
 									onPress={() => selectDay(day)}
 									accessibilityRole="button"
 									accessibilityState={{ selected }}
-									accessibilityLabel={`${day.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}${isToday ? ", aujourd'hui" : ""}, ${countLabel(dayEvents)}`}>
+									accessibilityLabel={`${day.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}${isToday ? ", aujourd'hui" : ""}, ${countLabel(dayEvents)}${dayCampus.length ? `, changement de ${describeCampusChanges(dayCampus)}` : ""}`}>
+									{dayCampus.length ? (
+										<View style={s.stripCampus} pointerEvents="none">
+											<CampusPill changes={dayCampus} compact />
+										</View>
+									) : null}
 									<Text style={[s.stripWeekday, { color: selected || isToday ? theme.accent : theme.muted }]}>
 										{day.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}
 									</Text>
@@ -315,6 +326,7 @@ export function CalendarContent({
 									</Text>
 									<Text style={[s.dayHeadingMeta, { color: theme.muted }]}>{countLabel(visibleEvents)}</Text>
 								</View>
+								<CampusDayNotice changes={morningChanges(campusOf(focusedDay))} />
 								{visibleEvents.length ? (
 									renderTimeline(visibleEvents, focusedDay)
 								) : (
@@ -372,6 +384,7 @@ export function CalendarContent({
 													<Text style={[s.todayTagText, { color: theme.accent }]}>Aujourd'hui</Text>
 												</View>
 											) : null}
+											<CampusPill changes={morningChanges(campusOf(day))} />
 											<Text style={[s.dayHeadingMeta, s.weekDayMeta, { color: theme.muted }]}>{countLabel(dayEvents)}</Text>
 										</Pressable>
 										{renderTimeline(dayEvents, day)}
