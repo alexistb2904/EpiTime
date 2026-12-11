@@ -14,6 +14,8 @@ import { getDisplayedGroupNames } from "../../utils/groups";
 import { mixHex } from "../../theme/palettes";
 import { buildTimeline, elapsedShare, formatDuration } from "../../utils/timeline";
 import { getCourseProgress, minute } from "./calendarModel";
+import { CampusPill } from "./CampusChange";
+import type { CampusChange } from "../../utils/campus";
 import { s } from "./calendarStyles";
 
 export function formatEventChangeNotice(changes: EventChange[]) {
@@ -195,9 +197,12 @@ export function EventCard({
 	availableGroups,
 	railFirst,
 	railLast,
+	campusChange,
 	onPress,
 }: {
 	event: ZeusEvent;
+	/** Changement de campus en cours de journée qui commence avec ce cours. */
+	campusChange?: CampusChange;
 	railFirst?: boolean;
 	railLast?: boolean;
 	highlighted?: boolean;
@@ -246,6 +251,11 @@ export function EventCard({
 					(highlighted || isNow) && s.eventBlockStrong,
 					highlighted && { borderColor: theme.accent },
 				]}>
+				{campusChange ? (
+					<View style={s.eventCampus}>
+						<CampusPill changes={[campusChange]} />
+					</View>
+				) : null}
 				<View style={s.eventTop}>
 					<Text style={[s.eventType, { color: accent }]} numberOfLines={1}>
 						{cancelled ? "Annulé" : ignored ? "Ignoré" : getCourseTypeLabel(event)}

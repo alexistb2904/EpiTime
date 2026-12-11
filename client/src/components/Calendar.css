@@ -2473,3 +2473,125 @@ button.tree-toggle:hover {
 	z-index: 50;
 	box-shadow: 0 6px 20px rgba(8, 12, 20, 0.28);
 }
+
+/* Changement de campus : épinglé sur le jour (ou le cours) où l'on change de campus, rien les
+   jours suivants tant qu'on reste au même endroit. Pastille pleine couleur « punaise » (--pin-b),
+   distincte du rouge des examens et du fluo du prochain cours. */
+.campus-flag {
+	--campus: var(--pin-b);
+	--campus-ink: #0b2a26;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	max-width: 100%;
+	min-width: 0;
+	padding: 0.22rem 0.6rem 0.22rem 0.42rem;
+	border-radius: var(--r-pill);
+	background: var(--campus);
+	color: var(--campus-ink);
+	box-shadow: 0 1px 2px color-mix(in srgb, var(--campus-ink) 25%, transparent);
+	font-family: var(--print);
+	font-size: 0.74rem;
+	font-weight: 750;
+	font-stretch: 90%;
+	line-height: 1.2;
+	letter-spacing: 0.01em;
+	text-transform: none;
+	white-space: nowrap;
+	animation: campus-pin 420ms 120ms var(--ease) both;
+}
+
+.campus-flag svg {
+	flex: none;
+}
+
+/* Plus spécifique que les règles « .xxx span » des en-têtes qui l'accueillent (jour actif, aujourd'hui…). */
+.campus-flag.campus-flag.campus-flag,
+.campus-flag.campus-flag .campus-flag-name {
+	color: var(--campus-ink);
+	font-size: inherit;
+	font-weight: 750;
+	letter-spacing: 0.01em;
+	text-transform: none;
+}
+
+.campus-flag.campus-flag.campus-flag {
+	font-size: 0.74rem;
+}
+
+.campus-flag .campus-flag-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.campus-flag small {
+	font-size: 0.92em;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	opacity: 0.8;
+}
+
+.campus-flag.campus-flag.campus-flag.is-compact {
+	padding: 0.06rem 0.38rem;
+	border-radius: var(--r-xs);
+	font-size: 0.64rem;
+	font-weight: 800;
+	letter-spacing: 0.05em;
+}
+
+/* Desktop : sous le jour, sur sa propre ligne. */
+.planner-day {
+	flex-wrap: wrap;
+	row-gap: 0.45rem;
+}
+
+.planner-day-campus {
+	display: flex;
+	justify-content: center;
+	flex-basis: 100%;
+	min-width: 0;
+	padding-inline: 0.3rem;
+}
+
+/* Mobile : rappel au-dessus de la journée choisie. */
+.planner-campus.campus-flag.campus-flag.campus-flag {
+	flex: none;
+	align-self: flex-start;
+	margin: 0.7rem clamp(0.75rem, 2.5vw, 1.25rem) 0;
+	font-size: 0.82rem;
+}
+
+.agenda-date .campus-flag.campus-flag.campus-flag {
+	align-self: center;
+	font-size: 0.8rem;
+}
+
+/* Changement en cours de journée : sur le premier cours au nouveau campus. */
+.course-campus.campus-flag.campus-flag.campus-flag,
+.agenda-campus.campus-flag.campus-flag.campus-flag {
+	flex: none;
+	align-self: flex-start;
+	justify-self: start;
+	gap: 0.2rem;
+	margin-bottom: 0.2rem;
+	padding: 0.12rem 0.45rem 0.12rem 0.3rem;
+	font-size: 0.68rem;
+}
+
+.course-campus svg {
+	width: 11px;
+	height: 11px;
+}
+
+@keyframes campus-pin {
+	from {
+		opacity: 0;
+		transform: translateY(-4px) scale(0.96);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.campus-flag {
+		animation: none;
+	}
+}

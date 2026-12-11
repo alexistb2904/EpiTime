@@ -10,6 +10,8 @@ import EventDetailsModal from "./EventDetailsModal";
 import SettingsModal from "./SettingsModal";
 import { NotificationSettings } from "./NotificationSettings";
 import RoomAvailabilityModal from "./RoomAvailabilityModal";
+import CampusFlag, { changeAtEvent, describeCampusChanges, morningChanges } from "./CampusFlag";
+import { useCampusChanges } from "../hooks/useCampusChanges";
 import NotesModal from "./notes/NotesModal";
 import { startExtensionSync } from "../notes/extensionBridge";
 import { notesStore } from "../notes/notesDb";
@@ -169,6 +171,7 @@ const Calendar = () => {
 	);
 
 	const hasCalendarFilter = calendarFilters.groups.length > 0 || calendarFilters.rooms.length > 0 || calendarFilters.teachers.length > 0;
+	const campusChanges = useCampusChanges({ zeusToken, events, weekStart, filters: calendarFilters, hasFilter: hasCalendarFilter, rooms });
 
 	useEffect(() => {
 		if (!zeusToken) return;
@@ -653,17 +656,18 @@ const Calendar = () => {
 						{visibleDays.map((day) => {
 							const isSelected = day === selectedDay;
 							const count = eventsOnDay(day).length;
+							const campus = campusChanges.get(day.toDateString());
 							return (
 								<button
 									type="button"
 									key={day.toDateString()}
 									className={`${isSelected ? "is-on" : ""} ${day.toDateString() === now.toDateString() ? "is-today" : ""}`}
 									aria-pressed={isSelected}
-									aria-label={`${day.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" })}, ${count} cours`}
+									aria-label={`${day.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" })}, ${count} cours${campus ? `, ${describeCampusChanges(campus)}` : ""}`}
 									onClick={() => setCurrentDate(day)}>
 									<span>{day.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}</span>
 									<strong>{day.getDate()}</strong>
-									<i className={count ? "has-courses" : ""} aria-hidden="true" />
+									{campus ? <CampusFlag changes={campus} compact /> : <i className={count ? "has-courses" : ""} aria-hidden="true" />}
 								</button>
 							);
 						})}
@@ -675,10 +679,16 @@ const Calendar = () => {
 							<div key={day.toDateString()} className={`planner-day ${day.toDateString() === now.toDateString() ? "is-today" : ""}`}>
 								<span>{day.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}</span>
 								<strong>{day.getDate()}</strong>
+								{morningChanges(campusChanges.get(day.toDateString())).length > 0 && (
+									<div className="planner-day-campus">
+										<CampusFlag changes={morningChanges(campusChanges.get(day.toDateString()))} />
+									</div>
+								)}
 							</div>
 						))}
 					</div>
 				)}
+				{isNarrow && <CampusFlag changes={morningChanges(campusChanges.get(selectedDay.toDateString()))} className="planner-campus" />}
 
 				{spans.length > 0 && (
 					<div className="planner-allday" style={{ "--lanes": laneEnds.length }}>
@@ -724,6 +734,7 @@ const Calendar = () => {
 								)}
 								{dayEvents.map((ev) => {
 									const groupNames = getDisplayedGroupNames(ev.groups, scheduleContext);
+									const campusChange = changeAtEvent(campusChanges.get(ev.dateKey), ev);
 									return (
 										<button
 											type="button"
@@ -732,6 +743,7 @@ const Calendar = () => {
 											style={{ ...ev.style, "--h": ev.hue }}
 											onClick={() => handleEventClick(ev)}>
 											{examTag(ev)}
+											{campusChange && <CampusFlag changes={[campusChange]} withTime={false} className="course-campus" />}
 											<span className="course-time">
 												{formatTime(ev.startObj)}–{formatTime(ev.endObj)}
 												{ev.isOnline && <Laptop size={13} strokeWidth={2.2} aria-label="En ligne" />}
@@ -778,10 +790,12 @@ const Calendar = () => {
 								{day.toLocaleDateString("fr-FR", { weekday: "long" })}
 								<span>{day.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</span>
 								{isToday && <span className="hand agenda-today">aujourd'hui</span>}
+								<CampusFlag changes={morningChanges(campusChanges.get(day.toDateString()))} />
 							</h2>
 							<ol>
 								{items.map((ev, rowIndex) => {
 									const teachers = ev.teachers?.map((t) => `${t.firstname || ""} ${t.name || ""}`.trim()).filter(Boolean);
+									const campusChange = changeAtEvent(campusChanges.get(day.toDateString()), ev);
 									return (
 										<li key={getEventCacheKey(ev)} style={{ "--i": rowIndex }}>
 											<button type="button" className={courseClass(ev, "agenda-row")} style={{ "--h": ev.hue }} onClick={() => handleEventClick(ev)}>
@@ -800,6 +814,7 @@ const Calendar = () => {
 												</span>
 												<span className="agenda-main">
 													{examTag(ev)}
+													{campusChange && <CampusFlag changes={[campusChange]} withTime={false} className="agenda-campus" />}
 													<strong>
 														{courseTitle(ev)}
 														{noteMark(ev)}
