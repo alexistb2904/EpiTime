@@ -114,7 +114,7 @@ export function campusShortLabel(campus: string): string {
 	const key = normalize(campus);
 	if (SHORT_LABELS[key]) return SHORT_LABELS[key];
 	const words = key.split(" ").filter((word) => word.length > 2);
-	if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+	if (words.length >= 2) return words.slice(0, 2).map((word) => word.charAt(0)).join("").toUpperCase();
 	return (words[0] || key).slice(0, 2).toUpperCase();
 }
 
@@ -128,7 +128,7 @@ const located = <T extends CampusEvent>(events: T[], index: CampusIndex, isActiv
 /** Campus du dernier cours localisé (sert de point de départ pour la période suivante). */
 export function getLastCampus<T extends CampusEvent>(events: T[], index: CampusIndex, isActive: (event: T) => boolean = () => true): string | null {
 	const items = located(events, index, isActive);
-	return items.length ? items[items.length - 1].campus : null;
+	return items[items.length - 1]?.campus ?? null;
 }
 
 /**
