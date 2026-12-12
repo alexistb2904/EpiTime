@@ -269,7 +269,7 @@ export async function buildWidgetCourses(events: ZeusEvent[]): Promise<WidgetCou
 
 export function normalizeWidgetCourses(events: ZeusEvent[]): WidgetCourse[] {
 	const now = Date.now();
-	// Today's finished courses stay for the "Ma journée" strip. Other widgets filter them out at render.
+	// Today's finished courses stay so "Ma journée" can tell a break from the first course. Other widgets filter them out at render.
 	const dayStart = startOfDay(new Date(now)).getTime();
 	const kept = events
 		.map((event) => {
@@ -290,7 +290,7 @@ export function normalizeWidgetCourses(events: ZeusEvent[]): WidgetCourse[] {
 			title: getEventTitle(event),
 			type: getCourseTypeLabel(event),
 			code: event.code,
-			room: event.rooms?.map(getRoomName).filter(Boolean).join(", ") || "Lieu a confirmer",
+			room: event.rooms?.map(getRoomName).filter(Boolean).join(", ") || "Lieu à confirmer",
 			teacher: event.teachers?.map(getTeacherName).filter(Boolean).join(", ") || "",
 			startDate: event.startDate,
 			startMillis,

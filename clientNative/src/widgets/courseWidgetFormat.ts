@@ -14,17 +14,26 @@ export function upcomingCourses(payload?: CourseWidgetPayload | null, limit = 8,
 }
 
 
-export function dayPlan(payload?: CourseWidgetPayload | null, now = Date.now()) {
+export type DayMomentKind = "course" | "break" | "first" | "later";
+
+/**
+ * Ce qu'un étudiant veut savoir maintenant : l'heure qui compte et ce qu'elle veut dire.
+ * course : un cours est en cours, `time` est sa fin. break : pause entre deux cours du jour.
+ * first : premier cours du jour pas encore commencé. later : plus rien aujourd'hui.
+ * Hors « course », `time` est le début de `focus`.
+ */
+export function dayMoment(payload?: CourseWidgetPayload | null, now = Date.now()) {
 	const sorted = (payload?.courses || []).filter((course) => Number.isFinite(course.startMillis) && Number.isFinite(course.endMillis)).sort((a, b) => a.startMillis - b.startMillis);
-	const next = sorted.find((course) => course.endMillis > now);
-	if (!next) return null;
-	const courses = sorted.filter((course) => dayOffset(course.startMillis, next.startMillis) === 0);
-	return {
-		courses,
-		next,
-		today: next.startMillis <= now || dayOffset(next.startMillis, now) === 0,
-		endMillis: Math.max(...courses.map((course) => course.endMillis)),
-	};
+	const upcoming = sorted.filter((course) => course.endMillis > now);
+	if (!upcoming.length) return null;
+	const current = upcoming.find((course) => course.startMillis <= now);
+	const next = upcoming.find((course) => course.startMillis > now);
+	const nextToday = next && dayOffset(next.startMillis, now) === 0 ? next : undefined;
+	if (current) return { kind: "course" as DayMomentKind, time: current.endMillis, focus: current, then: nextToday, upcoming };
+	const focus = next!;
+	const startedToday = sorted.some((course) => course.startMillis <= now && dayOffset(course.startMillis, now) === 0);
+	const kind: DayMomentKind = !nextToday ? "later" : startedToday ? "break" : "first";
+	return { kind, time: focus.startMillis, focus, then: undefined, upcoming };
 }
 
 export function courseUri(course?: WidgetCourse) {

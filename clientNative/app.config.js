@@ -63,7 +63,7 @@ module.exports = ({ config }) => {
 			{
 				name: "TodayCourses",
 				label: "Ma journée",
-				description: "Affiche l'heure de fin de tes cours du jour et le cours en cours ou le suivant.",
+				description: "Affiche l'heure qui compte maintenant : fin du cours, fin de la pause ou prochain cours, avec la salle.",
 				minWidth: "110dp",
 				minHeight: "110dp",
 				targetCellWidth: 2,
