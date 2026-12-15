@@ -8,7 +8,7 @@ import { getLiveCourseNotificationSettings, setLiveCourseProgressNotificationEna
 import { getRequiredAppPermissions, openAppPermissionSettings, requestRequiredAppPermissions, type RequiredPermissionsResult } from "../services/permissions";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
-import { registerExpoPushToken, unregisterExpoPushToken, sendMobileTestNotification, isAuthReconnectRequiredError } from "../services/api";
+import { registerExpoPushToken, unregisterExpoPushToken, sendMobileTestNotification, isAuthReconnectRequiredError, type MobileTestNotificationResult } from "../services/api";
 import { registerPlanningNotificationBackgroundSync } from "../services/backgroundSync";
 import { rescheduleCourseNoteReminders } from "../services/courseNotes";
 import {
@@ -26,6 +26,16 @@ import { readCachedSelectedGroupsSchedule } from "../services/scheduleRepository
 import { getJSON } from "../services/storage";
 import { daysOfWeek } from "../utils/calendar";
 import { trackEvent } from "../services/analytics";
+
+function describeRemoteTestResult(result: MobileTestNotificationResult | null) {
+	const sent = result?.sent ?? 0;
+	const total = result?.total ?? 0;
+	if (total > 0 && sent === total) return "Notification de test envoyée (locale + push distant).";
+	const errors = Array.from(new Set((result?.errors || []).map((error) => error.code))).join(", ");
+	const detail = errors ? ` (${errors})` : "";
+	if (sent > 0) return `Notification locale envoyée. Push distant : ${sent}/${total} accepté(s)${detail}.`;
+	return `Notification locale envoyée, mais le push distant a été refusé${detail}.`;
+}
 
 export default function NotificationsScreen() {
 	const { theme } = useTheme();
@@ -206,8 +216,7 @@ export default function NotificationsScreen() {
 			await sendLocalTestNotification();
 			void trackEvent("notification_test_sent", { source: "settings" });
 			try {
-				await sendMobileTestNotification(userId);
-				setMessage("Notification de test envoyée.");
+				setMessage(describeRemoteTestResult(await sendMobileTestNotification(userId)));
 			} catch (err: any) {
 				if (isAuthReconnectRequiredError(err)) {
 					await handleAuthExpired();
@@ -215,8 +224,7 @@ export default function NotificationsScreen() {
 				}
 				if (err?.status === 404) {
 					await ensureRemoteSubscription();
-					await sendMobileTestNotification(userId);
-					setMessage("Notification locale envoyée, push distant réinitialisé puis testé.");
+					setMessage("Push distant réinitialisé. " + describeRemoteTestResult(await sendMobileTestNotification(userId)));
 				} else {
 					throw err;
 				}

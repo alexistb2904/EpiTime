@@ -359,6 +359,7 @@ const sendExpoPushMessages = async (messages) => {
 	const results = [];
 	let subscriptionsChanged = false;
 	let receiptsChanged = false;
+	const ticketErrors = new Map();
 
 	try {
 		for (let i = 0; i < messages.length; i += 100) {
@@ -382,14 +383,27 @@ const sendExpoPushMessages = async (messages) => {
 
 			data.forEach((ticket, index) => {
 				const message = chunk[index];
+				if (ticket?.status === "error") {
+					const code = ticket?.details?.error || "UnknownError";
+					const entry = ticketErrors.get(code) || { count: 0, message: ticket?.message || "" };
+					entry.count++;
+					ticketErrors.set(code, entry);
+				}
 				if (ticket?.status === "error" && ticket?.details?.error === "DeviceNotRegistered") {
 					subscriptionsChanged = removeMobileSubscriptionsForExpoPushToken(message?.to) > 0 || subscriptionsChanged;
 				} else if (ticket?.status === "ok" && trackExpoPushReceipt(ticket, message, Date.now())) {
 					receiptsChanged = true;
 				}
 			});
+			if (data.length !== chunk.length) {
+				console.error(`Expo push: ${data.length} ticket(s) reçu(s) pour ${chunk.length} message(s)`);
+			}
 		}
 	} finally {
+		if (ticketErrors.size > 0) {
+			const summary = Array.from(ticketErrors, ([code, { count, message }]) => `${code} x${count}${message ? ` (${message})` : ""}`).join(", ");
+			console.error(`Expo push: ${Array.from(ticketErrors.values()).reduce((total, { count }) => total + count, 0)}/${messages.length} ticket(s) en erreur : ${summary}`);
+		}
 		if (subscriptionsChanged) await persistMobileSubscriptions();
 		if (receiptsChanged) await persistMobilePushReceipts();
 	}
@@ -496,10 +510,16 @@ const notifyScheduleChanges = async (groupIds, start, end, events) => {
 		}
 	}
 	const tickets = await sendExpoPushMessages(messages);
+	let mobileNotified = 0;
 	tickets.forEach((ticket, index) => {
-		if (ticket?.status === "ok") sentNotifications.set(notifKeys[index], Date.now());
+		if (ticket?.status === "ok") {
+			sentNotifications.set(notifKeys[index], Date.now());
+			mobileNotified++;
+		}
 	});
-	if (webNotified || messages.length) console.log(`Changements de planning: ${changes.length} détecté(s), ${webNotified} web, ${messages.length} mobile`);
+	if (webNotified || messages.length) {
+		console.log(`Changements de planning: ${changes.length} détecté(s), ${webNotified} web, ${mobileNotified}/${messages.length} mobile accepté(s) par Expo`);
+	}
 };
 
 const getEventsFromCache = (groups) => {
@@ -819,8 +839,11 @@ export function createNotificationRouter({ requireUser }) {
 
 			const tickets = await sendExpoPushMessages(messages);
 			const sent = tickets.filter((ticket) => ticket?.status === "ok").length;
+			const errors = tickets
+				.filter((ticket) => ticket?.status === "error")
+				.map((ticket) => ({ code: ticket?.details?.error || "UnknownError", message: ticket?.message || "" }));
 
-			res.json({ success: true, sent, total: targets.length, tickets });
+			res.json({ success: sent > 0, sent, total: targets.length, errors, tickets });
 		} catch (err) {
 			console.error("/api/mobile/notify-test error", err);
 			res.status(500).json({ error: "Mobile test notification failed" });
