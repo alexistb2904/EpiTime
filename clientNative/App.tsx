@@ -32,6 +32,9 @@ import NotificationsScreen from "./src/screens/NotificationsScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import { clearAnalyticsUser, identifyAnalyticsUser, initializeAnalytics, startAnalyticsLifecycleTracking, trackEvent, trackScreen } from "./src/services/analytics";
 
+const LAST_PUSH_REGISTRATION_KEY = "lastPushRegistration";
+const PUSH_REREGISTER_INTERVAL_MS = 12 * 60 * 60 * 1000;
+
 type RootTabParamList = {
 	Accueil: undefined;
 	Agenda:
@@ -198,24 +201,40 @@ function Root() {
 		if (!userId) return;
 
 		let active = true;
-		const reregisterExpoPushToken = async () => {
+		let inFlight = false;
+		const reregisterExpoPushToken = async (devicePushToken?: Notifications.DevicePushToken) => {
 			const settings = await getNotificationSettings();
 			if (!settings.enabled) return;
 			const permission = await getNotificationPermissionStatus();
 			if (!permission.granted && permission.status !== "granted") return;
-			const [groups, token] = await Promise.all([getJSON<(string | number)[]>("selectedGroups", []), requestPushToken()]);
+			// getExpoPushTokenAsync() without devicePushToken calls the native getDevicePushTokenAsync(),
+			// which emits "onDevicePushToken" on iOS AND Android -> addPushTokenListener -> run() -> loop.
+			const [groups, token] = await Promise.all([getJSON<(string | number)[]>("selectedGroups", []), requestPushToken(devicePushToken)]);
 			if (!active || !token) return;
+			const signature = JSON.stringify({ token, userId, groups, settings });
+			const last = await getJSON<{ signature?: string; at?: number } | null>(LAST_PUSH_REGISTRATION_KEY, null);
+			if (last?.signature === signature && Date.now() - (last.at || 0) < PUSH_REREGISTER_INTERVAL_MS) return;
 			await registerExpoPushToken(token, userId, groups, settings);
+			await setJSON(LAST_PUSH_REGISTRATION_KEY, { signature, at: Date.now() });
 		};
 
-		const run = () => void reregisterExpoPushToken().catch(() => {});
+		const run = (devicePushToken?: Notifications.DevicePushToken) => {
+			if (inFlight) return;
+			inFlight = true;
+			void reregisterExpoPushToken(devicePushToken)
+				.catch(() => {})
+				.finally(() => {
+					inFlight = false;
+				});
+		};
 		run();
 		// Retry on every resume (permission granted in system settings, earlier network failure)
 		// and follow FCM/APNs token rotations so the server never keeps a stale token.
 		const appStateSubscription = AppState.addEventListener("change", (state) => {
 			if (state === "active") run();
 		});
-		const tokenSubscription = Notifications.addPushTokenListener(run);
+		// Reuse the token given by the event: never fetch it again from here, or the fetch re-emits the event.
+		const tokenSubscription = Notifications.addPushTokenListener((devicePushToken) => run(devicePushToken));
 		return () => {
 			active = false;
 			appStateSubscription.remove();

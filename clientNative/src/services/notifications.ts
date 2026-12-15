@@ -149,7 +149,11 @@ export async function requestNotificationPermission() {
 	return status === "granted";
 }
 
-export async function requestPushToken() {
+/**
+ * Pass `devicePushToken` when it is already known (e.g. from addPushTokenListener): then the native
+ * getDevicePushTokenAsync() is not called, so no new "onDevicePushToken" event is emitted.
+ */
+export async function requestPushToken(devicePushToken?: Notifications.DevicePushToken) {
 	if (Platform.OS === "web") return null;
 	if (!Device.isDevice) return null;
 	const granted = await requestNotificationPermission();
@@ -158,7 +162,7 @@ export async function requestPushToken() {
 	await ensureAndroidGradeChannel();
 	const projectId = publicConfig.expoProjectId || Constants.expoConfig?.extra?.eas?.projectId;
 	if (!projectId) throw new Error("Expo projectId manquant");
-	return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+	return (await Notifications.getExpoPushTokenAsync({ projectId, devicePushToken })).data;
 }
 
 /** Returns the device token without prompting, so logout can remove its subscription. */
