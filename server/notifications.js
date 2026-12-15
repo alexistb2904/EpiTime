@@ -759,8 +759,17 @@ export function createNotificationRouter({ requireUser }) {
 				updatedAt: now,
 			};
 
-			mobileSubscriptions.set(key, subscription);
-			await persistMobileSubscriptions();
+			// Older app builds re-register in a loop: don't rewrite the store when nothing changed.
+			const unchanged =
+				existing &&
+				JSON.stringify([existing.groups, existing.settings, existing.platform, existing.changePush]) ===
+					JSON.stringify([subscription.groups, subscription.settings, subscription.platform, subscription.changePush]);
+			if (unchanged) {
+				existing.updatedAt = now;
+			} else {
+				mobileSubscriptions.set(key, subscription);
+				await persistMobileSubscriptions();
+			}
 
 			res.json({
 				success: true,

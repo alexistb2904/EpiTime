@@ -133,7 +133,23 @@ const sensitiveRateLimit = rateLimit({
 	keyGenerator: (req) => ipKeyGenerator(req.ip),
 	message: { error: "Too many requests" },
 });
-app.use(["/api/auth", "/api/subscribe", "/api/unsubscribe", "/api/update-notification-settings", "/api/notify-test", "/api/mobile"], sensitiveRateLimit);
+// Separate quota for mobile re-registration, keyed by push token: looping devices behind a shared
+// campus NAT must not use up the per-IP quota of /api/auth for everyone else.
+const mobileSubscribeRateLimit = rateLimit({
+	windowMs: 10 * 60 * 1000,
+	limit: 10,
+	standardHeaders: true,
+	legacyHeaders: false,
+	keyGenerator: (req) => {
+		const token = req.body?.expoPushToken;
+		return typeof token === "string" && token.length <= 200 ? `expo:${token}` : ipKeyGenerator(req.ip);
+	},
+	message: { error: "Too many requests" },
+});
+app.use("/api/mobile/subscribe", mobileSubscribeRateLimit);
+app.use(["/api/auth", "/api/subscribe", "/api/unsubscribe", "/api/update-notification-settings", "/api/notify-test", "/api/mobile"], (req, res, next) =>
+	req.originalUrl.split("?")[0] === "/api/mobile/subscribe" ? next() : sensitiveRateLimit(req, res, next),
+);
 
 const analyticsEventRateLimit = rateLimit({
 	windowMs: 10 * 60 * 1000,
