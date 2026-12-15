@@ -191,8 +191,14 @@ export async function unregisterExpoPushToken(token: string, userId: string) {
 		body: JSON.stringify({ expoPushToken: token, userId }),
 	});
 }
+export type MobileTestNotificationResult = {
+	success?: boolean;
+	sent?: number;
+	total?: number;
+	errors?: { code: string; message?: string }[];
+};
 export async function sendMobileTestNotification(userId: string) {
-	return request("/api/mobile/notify-test", {
+	return request<MobileTestNotificationResult | null>("/api/mobile/notify-test", {
 		method: "POST",
 		headers: { "X-User-ID": userId },
 		body: JSON.stringify({ userId }),
